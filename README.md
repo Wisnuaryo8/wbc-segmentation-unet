@@ -58,7 +58,8 @@ git clone https://github.com/Wisnuaryo8/wbc-segmentation-repvit-unet.git
 cd wbc-segmentation-repvit-unet
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121   # match your CUDA version
+# PyTorch for your hardware; cu121 is CUDA 12.1, see pytorch.org for other versions
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -e ".[dev]"
 ```
 

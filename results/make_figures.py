@@ -60,13 +60,15 @@ def examples(out: Path) -> None:
 def training(out: Path) -> None:
     import csv
 
+    # Shown at about half size in the README, so the text is set large.
+    plt.rcParams.update({"font.size": 15, "axes.titlesize": 16, "legend.fontsize": 13})
     with open(HERE / "training_log.csv", newline="", encoding="utf-8") as f:
         log = list(csv.DictReader(f))
     epoch = np.array([int(r["epoch"]) for r in log])
     col = {k: np.array([float(r[k]) for r in log]) for k in log[0] if k != "epoch"}
     best = int(epoch[np.flatnonzero(col["saved_best"])[-1]])
 
-    fig, axes = plt.subplots(1, 3, figsize=(16, 4.6))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 4.8))
     ax = axes[0]
     ax.plot(epoch, col["train_loss"], color="0.2", label="Training")
     ax.plot(epoch, col["val_loss"], color="tab:orange", label="Validation")
@@ -99,7 +101,7 @@ def training(out: Path) -> None:
             ax.spines[side].set_visible(False)
     axes[0].legend(frameon=False)
     axes[1].legend(frameon=False, loc="lower right")
-    axes[2].legend(frameon=False, fontsize=8, ncol=2, loc="lower right")
+    axes[2].legend(frameon=False, fontsize=11, ncol=2, loc="lower right", handlelength=1.2, columnspacing=0.8)
     fig.tight_layout()
     fig.savefig(out, dpi=110, facecolor="white")
     plt.close(fig)
