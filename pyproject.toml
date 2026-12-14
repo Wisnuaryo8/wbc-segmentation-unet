@@ -9,6 +9,7 @@ description = "Multi-class white blood cell segmentation with U-Net and a select
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Wisnu Aryo Jatmiko" }]
+keywords = ["semantic segmentation", "white blood cells", "u-net", "repvit", "timm"]
 dependencies = [
     "torch>=2.1",
     "timm>=1.0",
@@ -21,6 +22,9 @@ dependencies = [
     "pyyaml>=6.0",
     "tqdm>=4.65",
 ]
+
+[project.urls]
+Repository = "https://github.com/Wisnuaryo8/wbc-segmentation-repvit-unet"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "torchmetrics==1.7.2"]

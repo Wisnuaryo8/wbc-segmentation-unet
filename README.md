@@ -1,23 +1,24 @@
 # White blood cell segmentation with U-Net and RepViT
 
-Code and results of my undergraduate thesis: **[THESIS TITLE]**, [UNIVERSITY], [YEAR].
+Undergraduate thesis project, Electronics and Instrumentation, Universitas Gadjah Mada.
 
-A U-Net with a RepViT-M1.5 encoder labels every pixel of a blood smear image as background or
-one of eight white blood cell types. On the held-out test split it reaches a macro Dice of
-**0.9717** and a macro IoU of **0.9454**.
+A U-Net labels every pixel of a blood smear image as background or one of eight white blood cell
+types. With a RepViT-M1.5 encoder, the thesis model reaches a macro Dice of **0.9717** and a macro
+IoU of **0.9454** on 795 held-out test images.
 
-RepViT is the default encoder, not the only one: you can train the same U-Net with any backbone
-from the [backbone list](#choosing-a-backbone), or [add a model from Hugging Face](#adding-a-backbone-from-hugging-face).
+The encoder is not fixed to RepViT: pick another one from the [backbone list](#choosing-a-backbone),
+or [add a model from Hugging Face](#adding-a-backbone-from-hugging-face) after a one-command
+compatibility check.
 
-![Test split: input, ground truth, prediction](results/test_split_predictions.jpg)
+![Blood smear images, ground truth masks and the thesis model's predictions](results/examples.png)
 
-*Figure from the thesis training notebook. Lymphoblasts show up white because that notebook had no
-color for class 8.*
+*Four images from the separate test set and the thesis model's predictions, cropped from the thesis
+test notebook. None of the four contains a lymphocyte.*
 
 ## Results
 
-Best checkpoint (epoch 95 of 100) on the test split: 795 images that were not used for training
-or for picking the checkpoint.
+The thesis checkpoint is the epoch with the best validation Dice, 95 of 100. It was scored on the
+test split: 795 images used neither for training nor for picking the checkpoint.
 
 | Class | Dice | IoU |
 | --- | ---: | ---: |
@@ -34,77 +35,23 @@ or for picking the checkpoint.
 
 Lymphocytes and lymphoblasts score lowest.
 
-- [`results/test_split_metrics.md`](results/test_split_metrics.md): where these numbers come from.
-- [`results/training_log.csv`](results/training_log.csv): loss, learning rate and validation Dice
-  per class for all 100 epochs; [`training_log.txt`](results/training_log.txt) is the raw log.
-- [`results/training_curves.png`](results/training_curves.png): the training curves figure.
+![Loss and Dice per epoch of the thesis run](results/training.png)
 
-![Training curves](results/training_curves.png)
+*The thesis run on Kaggle: 2x Tesla T4, 100 epochs in 4.3 hours. The dotted line marks the saved
+epoch.*
 
-## Classes
+Everything behind these numbers is in [`results/`](results/):
 
-Mask pixel values are class ids.
-
-| Id | Class | Thesis label | Color |
-| ---: | --- | --- | --- |
-| 0 | Background | Background | black |
-| 1 | Eosinophil | Eosinofil | green |
-| 2 | Erythroblast | Erytrhoblast | blue |
-| 3 | Lymphocyte | Limfosit | yellow |
-| 4 | Monocyte | Monosit | magenta |
-| 5 | Myeloblast | Myeloblast | purple |
-| 6 | Neutrophil | Neutrofil | teal |
-| 7 | Basophil | Basofil | red |
-| 8 | Lymphoblast | Limfoblast | light blue |
-
-## Dataset
-
-[DATASET SOURCE]. Training used 7,946 image/mask pairs, split 80/10/10 into 6,356 training,
-795 validation and 795 test images. A separate set of 942 labelled images was used for extra
-testing.
-
-## Pipeline
-
-```
-images + masks
-      |
-wbcseg train      pair files, split 80/10/10, train, keep the best epoch,
-      |           score it on the test split
-best_model.pth
-      |
-      +-- wbcseg evaluate   metrics per class, confusion matrix, example predictions
-      +-- wbcseg predict    a mask and a colored overlay for each new image
-```
-
-Training, as in the thesis run:
-
-1. **Pairing.** `abc.jpg` in the image folder goes with `abc_mask.png` in the mask folder.
-2. **Split.** 10% test first, then 10% of the whole set for validation, seed 42. This selects the
-   same files as the thesis notebook; a unit test checks it.
-3. **Preprocessing.** Resize to 320 x 320 (bilinear for images, nearest for masks), scale to
-   [0, 1], then normalize with mean 0.5 and std 0.5.
-4. **Model.** U-Net decoder on `repvit_m1_5.dist_450e_in1k` from timm, encoder pretrained on
-   ImageNet, built with [pretrained-backbones-unet](https://github.com/Wisnuaryo8/pretrained-backbones-unet).
-   Other encoders: see [Choosing a backbone](#choosing-a-backbone).
-5. **Optimization.** Loss = 0.5 x Dice + 0.5 x cross-entropy. AdamW, learning rate 1e-4 with a
-   cosine schedule down to 1e-6, batch size 32, 100 epochs.
-6. **Selection.** The weights with the best validation macro Dice are saved, then scored on the
-   test split.
+- [`test_split_metrics.md`](results/test_split_metrics.md): where the table comes from.
+- [`training_log.csv`](results/training_log.csv): loss, learning rate and validation Dice per class
+  for every epoch. [`training_log.txt`](results/training_log.txt) is the raw log.
+- [`make_figures.py`](results/make_figures.py): rebuilds the two figures above from those files.
+- `training_curves.png`, `test_split_predictions.jpg` and `test_set_*.jpg`: the figures as they
+  came out of the thesis notebooks.
 
 ## Quick start
 
-### On Kaggle
-
-This is how the thesis was run (2x Tesla T4, about 4.3 hours for 100 epochs). Import the
-notebooks into Kaggle and set the input paths in their second section:
-
-- [`notebooks/1_train.ipynb`](notebooks/1_train.ipynb): train and score on the test split.
-- [`notebooks/2_evaluate.ipynb`](notebooks/2_evaluate.ipynb): score a checkpoint on a labelled
-  folder, then segment new images.
-
-### Locally
-
-Python 3.10 or newer.
+You need Python 3.10 or newer and a PyTorch build for your hardware.
 
 ```bash
 git clone https://github.com/Wisnuaryo8/wbc-segmentation-repvit-unet.git
@@ -115,66 +62,46 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -e ".[dev]"
 ```
 
-Data layout:
+Put images and masks in two folders. `abc.jpg` pairs with `abc_mask.png`, and a mask is a grayscale
+PNG whose pixel values are [class ids](#data-and-classes).
 
 ```
 dataset/
   images/   abc.jpg, def.png, ...
-  masks/    abc_mask.png, def_mask.png, ...   (grayscale, pixel value = class id)
+  masks/    abc_mask.png, def_mask.png, ...
 ```
 
-Train:
+Train, then score the model on labelled images and segment new ones:
 
 ```bash
 wbcseg train --set data.image_dir=dataset/images --set data.mask_dir=dataset/masks
-```
 
-On a GPU with 8 GB or less, add `--set train.batch_size=8 --set train.amp=true`.
-
-Evaluate a checkpoint on a labelled folder, or on the test split of a training run:
-
-```bash
 wbcseg evaluate --checkpoint outputs/repvit_m1_5.dist_450e_in1k/best_model.pth \
     --image-dir test/images --mask-dir test/masks --output-dir outputs/evaluation
 
-wbcseg evaluate --checkpoint outputs/repvit_m1_5.dist_450e_in1k/best_model.pth \
-    --split-file outputs/repvit_m1_5.dist_450e_in1k/splits/test.txt
-```
-
-Segment new images:
-
-```bash
 wbcseg predict --checkpoint outputs/repvit_m1_5.dist_450e_in1k/best_model.pth \
     --input-dir new_images --output-dir outputs/predictions
 ```
 
-`python -m wbcseg ...` works the same as `wbcseg ...`.
+- On a GPU with 8 GB or less, add `--set train.batch_size=8 --set train.amp=true` to `train`.
+- To score the test split of a training run instead of a folder, give `evaluate`
+  `--split-file outputs/<backbone>/splits/test.txt` in place of `--image-dir` and `--mask-dir`.
+- `python -m wbcseg` works the same as `wbcseg`.
 
-### What a training run writes
+### On Kaggle
 
-```
-outputs/repvit_m1_5.dist_450e_in1k/    one folder per backbone
-  config.yaml            settings actually used; evaluate and predict read it
-  splits/                train.txt, val.txt, test.txt (image and mask paths)
-  best_model.pth         weights of the best epoch
-  history.json           per-epoch loss, Dice and IoU, updated every epoch
-  training_curves.png
-  test/
-    metrics.json         Dice, IoU, precision, recall per class, confusion matrix
-    metrics.md           the same as a table
-    confusion_matrix.png
-    predictions.png
-```
+The thesis ran on Kaggle. Import a notebook, add your data as input, and set the paths in its
+`Data` or `Inputs` cell:
 
-`evaluate` and `predict` build the model from the `config.yaml` next to the checkpoint, so they
-use the backbone the checkpoint was trained with. Pass `--config` only for checkpoints that have
-none, such as the thesis checkpoint.
+- [`notebooks/1_train.ipynb`](notebooks/1_train.ipynb): train, then score on the test split.
+- [`notebooks/2_evaluate.ipynb`](notebooks/2_evaluate.ipynb): score a checkpoint on a labelled
+  folder, then segment new images.
 
 ## Choosing a backbone
 
-The encoder (backbone) is the pretrained network that turns the image into feature maps; the
-U-Net decoder turns those back into a mask. The default is the thesis encoder,
-`repvit_m1_5.dist_450e_in1k`. To train with another one, pick a name from the list:
+The backbone is the encoder: a pretrained network that turns the image into feature maps, which
+the U-Net decoder turns back into a mask. The default is the thesis encoder,
+`repvit_m1_5.dist_450e_in1k`. To train with another one, use a name from the list:
 
 ```bash
 wbcseg backbones                     # print the list
@@ -182,13 +109,17 @@ wbcseg train --set model.backbone=convnext_tiny.fb_in22k_ft_in1k \
     --set data.image_dir=dataset/images --set data.mask_dir=dataset/masks
 ```
 
-Each run writes to `outputs/<backbone>/`, so runs with different backbones do not overwrite each
-other.
+Each run writes to `outputs/<backbone>/`. `evaluate` and `predict` rebuild the model from the
+`config.yaml` saved next to the checkpoint, so a checkpoint always loads with the backbone it was
+trained with.
 
 The list is [`src/wbcseg/backbones.yaml`](src/wbcseg/backbones.yaml). Every entry passed
-`wbcseg check-backbone --pretrained` at 320 x 320: its ImageNet weights load and the U-Net turns a
-320 x 320 image into a 9 x 320 x 320 mask. Only RepViT-M1.5 was trained on the blood cell data;
-the others have not been benchmarked on it.
+`wbcseg check-backbone --pretrained` at 320 x 320: its ImageNet weights load, and the U-Net turns a
+320 x 320 image into a 9 x 320 x 320 mask. Only RepViT-M1.5 has been trained on the blood cell
+data; the others have not been benchmarked on it.
+
+<details>
+<summary>The 22 backbones in the list</summary>
 
 | Backbone | Family | U-Net params |
 | --- | --- | ---: |
@@ -215,20 +146,22 @@ the others have not been benchmarked on it.
 | [`swinv2_tiny_window8_256.ms_in1k`](https://huggingface.co/timm/swinv2_tiny_window8_256.ms_in1k) ¹ | Swin V2 | 31.7M |
 | [`maxvit_tiny_tf_224.in1k`](https://huggingface.co/timm/maxvit_tiny_tf_224.in1k) ¹ | MaxViT | 33.3M |
 
-¹ Built for one input size; the list entry sets `img_size` to `data.image_size` (and Swin's
+¹ Built for one input size. The list entry sets `img_size` to `data.image_size` (and Swin's
 feature layout), so it runs at 320 x 320.
 
-The thesis run normalized images with mean and std 0.5 (`data.normalization: xception`), and that
-stays the default so results are comparable. For a new backbone you can use the statistics it was
-pretrained with instead: `--set data.normalization=backbone`.
+</details>
+
+The thesis normalized images with mean and std 0.5 (`data.normalization: xception`), and that
+stays the default so new runs compare with the thesis. With another backbone you can switch to the
+statistics it was pretrained with: `--set data.normalization=backbone`.
 
 ## Adding a backbone from Hugging Face
 
-Every model on [huggingface.co/timm](https://huggingface.co/timm) is a timm model and can be
-tried. The model id without `timm/` is the name: `timm/resnet18.a1_in1k` becomes
-`resnet18.a1_in1k`. The part after the dot is the pretrained weight tag.
+Every model on [huggingface.co/timm](https://huggingface.co/timm) is a timm model and can be tried.
+Its name is the model id without `timm/`: `timm/resnet18.a1_in1k` becomes `resnet18.a1_in1k`. The
+part after the dot is the pretrained weight tag.
 
-1. **Check it.** Paste the id or the page URL:
+1. Check the model. The id and the page URL both work:
 
    ```bash
    wbcseg check-backbone https://huggingface.co/timm/resnet18.a1_in1k --pretrained
@@ -247,10 +180,10 @@ tried. The model id without `timm/` is the name: `timm/resnet18.a1_in1k` becomes
    ```
 
    Without `--pretrained` the check uses random weights, which is faster and enough for the shape
-   checks. Use `--image-size H W` to check another input size.
+   checks. `--image-size H W` checks another input size.
 
-2. **Add it to the list** if it passes. Copy the lines it prints into
-   `src/wbcseg/backbones.yaml` and fill in `family` and `params_m` (the U-Net size):
+2. If it passes, copy the printed lines into `src/wbcseg/backbones.yaml` and add `family` and
+   `params_m` (the U-Net size):
 
    ```yaml
    - name: resnet18.a1_in1k
@@ -258,67 +191,116 @@ tried. The model id without `timm/` is the name: `timm/resnet18.a1_in1k` becomes
      params_m: 14.3
    ```
 
-3. **Train** with `--set model.backbone=resnet18.a1_in1k`. Training refuses backbones that are not
-   in the list and tells you to run the check first.
+3. Train with `--set model.backbone=resnet18.a1_in1k`. Training refuses backbones that are not in
+   the list and tells you to run the check first.
 
 ### What a backbone needs
 
-The U-Net joins the encoder's feature maps to the decoder through skip connections, so the sizes
-have to line up exactly. `check-backbone` tests all of this and says which rule failed.
+The U-Net joins each encoder feature map to the decoder through a skip connection, so the sizes
+have to line up exactly. `check-backbone` tests every rule below and names the one that failed.
 
 | Requirement | Why | Fails, for example |
 | --- | --- | --- |
-| **Image size is a multiple of 32.** 256 and 320 work; 255 does not. | The encoder halves the image 5 times (2^5 = 32). 255 does not halve evenly, so an upsampled map ends up one pixel off from its skip connection. | `data.image_size=[255, 255]` |
-| **4 or 5 feature maps, each half the size of the one before, the last at 1/32 of the input.** Strides 4, 8, 16, 32 (or 2, 4, 8, 16, 32). | The decoder doubles the size at each step and needs a skip connection of the matching size. | Plain ViT (stride 16 at every level), SHViT and LeViT (16, 32, 64) |
-| **Not tied to one input size.** | Some transformers are built for the size they were trained at, often the number in the name (`_224`, `_256`). At 224 the deepest map is 7 x 7 (224 / 32); at 320 it is 10 x 10, which does not fit a part sized for 7 x 7. | `efficientformer_l1`: "The size of tensor a (100) must match the size of tensor b (49)", that is 10 x 10 against 7 x 7. ViT: "Input height (320) doesn't match model (224)" |
-| **Output is `[N, 9, H, W]`,** the same shape as the masks. | The loss compares the output with the mask pixel by pixel. | Any of the failures above |
-| **timm can return feature maps** (`features_only=True`) and the weight tag exists. | That is how the encoder's intermediate maps are read. | `resnet50.not_a_tag` (unknown tag), a typo in the name (the check suggests close names) |
+| The image size is a multiple of 32: 256 and 320 work, 255 does not. | The encoder halves the image 5 times (2^5 = 32). 255 does not halve evenly, so an upsampled map ends up one pixel off from its skip connection. | `data.image_size=[255, 255]` |
+| 4 or 5 feature maps, each half the size of the one before, the last at 1/32 of the input (strides 4, 8, 16, 32 or 2, 4, 8, 16, 32). | The decoder doubles the size at each step and needs a skip connection of the matching size. | Plain ViT (stride 16 at every level), SHViT and LeViT (16, 32, 64) |
+| The model is not tied to one input size. | Some transformers are built for the size they were trained at, often the number in the name (`_224`, `_256`). At 224 the deepest map is 7 x 7 (224 / 32); at 320 it is 10 x 10, which does not fit a layer sized for 7 x 7. | `efficientformer_l1`: "The size of tensor a (100) must match the size of tensor b (49)", that is 10 x 10 against 7 x 7. ViT: "Input height (320) doesn't match model (224)" |
+| The output is `[N, 9, H, W]`, the shape of the masks. | The loss compares the output with the mask pixel by pixel. | Any of the failures above |
+| timm can return the feature maps (`features_only=True`), and the weight tag exists. | That is how the encoder's intermediate maps are read. | `resnet50.not_a_tag` (unknown tag), a typo in the name (the check suggests close names) |
 
 Some fixed-size models accept another size through `backbone_kwargs`, which go straight to
-`timm.create_model`. The check suggests this when it applies; test it like this:
+`timm.create_model`. The check suggests this when it applies. To test it:
 
 ```bash
 wbcseg check-backbone swin_base_patch4_window7_224.ms_in22k_ft_in1k \
     --set "model.backbone_kwargs={img_size: [320, 320], feature_cls: getter}"
 ```
 
-If it passes, the printed list entry includes `backbone_kwargs: {img_size: image_size, ...}`;
-`image_size` there is replaced by `data.image_size`, so the entry keeps working if you train at
-another size.
+If it passes, the printed list entry includes `backbone_kwargs: {img_size: image_size, ...}`. The
+word `image_size` there is replaced by `data.image_size`, so the entry keeps working when you train
+at another size.
 
-## Configuration
+## How the thesis model was trained
 
-Everything lives in [`configs/default.yaml`](configs/default.yaml). Override any value with
-`--set section.key=value`, for example `--set train.epochs=50`,
-`--set model.backbone=efficientnet_b3.ra2_in1k` or `--set "data.image_size=[256, 256]"`.
+These are the defaults in [`configs/default.yaml`](configs/default.yaml).
+
+1. Images and masks are paired by file name.
+2. 10% of the pairs go to the test split, then 10% of the whole set to validation, with seed 42.
+   This picks the same files as the thesis notebook, and a unit test checks it.
+3. Images are resized to 320 x 320 (bilinear; masks nearest), scaled to [0, 1] and normalized with
+   mean 0.5 and std 0.5.
+4. The model is a U-Net decoder on `repvit_m1_5.dist_450e_in1k` from timm, with the encoder
+   pretrained on ImageNet, built with
+   [pretrained-backbones-unet](https://github.com/Wisnuaryo8/pretrained-backbones-unet).
+5. The loss is 0.5 x Dice + 0.5 x cross-entropy. AdamW with learning rate 1e-4 and a cosine
+   schedule down to 1e-6, batch size 32, 100 epochs.
+6. The weights with the best validation macro Dice are kept and scored on the test split.
+
+Any setting can be changed with `--set section.key=value`, for example `--set train.epochs=50` or
+`--set "data.image_size=[256, 256]"`. A training run writes:
+
+```
+outputs/repvit_m1_5.dist_450e_in1k/    one folder per backbone
+  config.yaml            settings actually used; evaluate and predict read it
+  splits/                train.txt, val.txt, test.txt (image and mask paths)
+  best_model.pth         weights of the best epoch
+  history.json           per-epoch loss, Dice and IoU, updated every epoch
+  training_curves.png
+  test/
+    metrics.json         Dice, IoU, precision, recall per class, confusion matrix
+    metrics.md           the same as a table
+    confusion_matrix.png
+    predictions.png
+```
+
+## Data and classes
+
+The thesis used 7,946 image/mask pairs, split into 6,356 training, 795 validation and 795 test
+images, plus a separate set of 942 labelled images for extra testing. The images are not included
+in this repository.
+
+Mask pixel values are class ids:
+
+| Id | Class | Thesis label | Mask color |
+| ---: | --- | --- | --- |
+| 0 | Background | Background | black |
+| 1 | Eosinophil | Eosinofil | green |
+| 2 | Erythroblast | Erytrhoblast | blue |
+| 3 | Lymphocyte | Limfosit | yellow |
+| 4 | Monocyte | Monosit | magenta |
+| 5 | Myeloblast | Myeloblast | purple |
+| 6 | Neutrophil | Neutrofil | teal |
+| 7 | Basophil | Basofil | red |
+| 8 | Lymphoblast | Limfoblast | light blue |
 
 ## Model weights
 
-Weights are not stored in git. The thesis checkpoint
-(`repvit_m1_5.dist_450e_in1k_unet_best_dice_val.pth`) is a Kaggle model: [ADD LINK]. Checkpoints
-saved by this repo and by the thesis notebooks load the same way.
+Weights are not stored in git, and the thesis checkpoint
+(`repvit_m1_5.dist_450e_in1k_unet_best_dice_val.pth`) is not published here. Checkpoints from this
+repo and from the thesis notebooks load the same way. When a checkpoint has no `config.yaml` next
+to it, `configs/default.yaml` is used, which matches the thesis model.
 
 ## Changes from the thesis notebooks
 
-The original notebooks are kept in [`notebooks/original/`](notebooks/original/) with outputs
-removed. The model, split, preprocessing, loss, optimizer, schedule and training metrics are
-unchanged. Fixed or added:
+The original notebooks are in [`notebooks/original/`](notebooks/original/), with outputs removed.
+The model, split, preprocessing, loss, optimizer, schedule and training metrics are unchanged.
+What changed:
 
-- **Test preprocessing.** The original test notebook normalized images with ImageNet statistics,
-  but the model was trained with mean and std 0.5. Evaluation now uses the training setting;
-  `--normalization imagenet` reproduces the old behaviour.
-- **Mean scores.** The original test notebook turned scores of exactly 0 into NaN and dropped
-  them from the mean, which inflates the average when a class is missed completely. Macro averages
-  now skip a class only when it appears in neither the ground truth nor the prediction, the same
-  rule torchmetrics used during training (checked by a unit test).
-- **Figures.** The training notebook had no color for Lymphoblast (drawn white) and undid the
-  normalization with ImageNet statistics, so displayed images were slightly off.
-- **`activation="softmax"`** was passed to the model but had no effect: pretrained-backbones-unet
-  only uses it in the center block, which is disabled. The network outputs logits, which is what
-  the loss expects, so the argument is dropped.
-- **Added:** precision, recall, pixel accuracy and a confusion matrix; split files; a
-  per-epoch `history.json`; a `predict` command; seeding. The thesis run did not seed PyTorch, so
-  a new run will not match the numbers above to the last digit.
+- The original test notebook normalized images with ImageNet statistics, but the model was trained
+  with mean and std 0.5. Evaluation now uses the training setting; `--normalization imagenet`
+  reproduces the old behaviour.
+- The original test notebook turned scores of exactly 0 into NaN and dropped them from the mean,
+  which inflates the average when a class is missed completely. Macro averages now skip a class
+  only when it appears in neither the ground truth nor the prediction, the rule torchmetrics used
+  during training. A unit test checks this.
+- The training notebook had no color for Lymphoblast, so it was drawn white, and it undid the
+  normalization with ImageNet statistics, so displayed images were slightly off. Both are fixed in
+  the figures this repo writes.
+- The notebooks passed `activation="softmax"` to the model, but pretrained-backbones-unet only uses
+  it in the center block, which is disabled. The network outputs logits, which is what the loss
+  expects, so the argument is gone.
+- New: any backbone from the list, precision, recall, pixel accuracy and a confusion matrix, split
+  files, a per-epoch `history.json`, a `predict` command, and seeding. The thesis run did not seed
+  PyTorch, so a new run will not match the numbers above to the last digit.
 
 ## Tests
 
