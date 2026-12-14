@@ -57,8 +57,8 @@ Everything behind these numbers is in [`results/`](results/):
 You need Python 3.10 or newer and a PyTorch build for your hardware.
 
 ```bash
-git clone https://github.com/Wisnuaryo8/wbc-segmentation-repvit-unet.git
-cd wbc-segmentation-repvit-unet
+git clone https://github.com/Wisnuaryo8/wbc-segmentation-unet.git
+cd wbc-segmentation-unet
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 # PyTorch for your hardware; cu121 is CUDA 12.1, see pytorch.org for other versions

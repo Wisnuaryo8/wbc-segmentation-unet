@@ -26,7 +26,7 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/Wisnuaryo8/wbc-segmentation-repvit-unet"
+Repository = "https://github.com/Wisnuaryo8/wbc-segmentation-unet"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "torchmetrics==1.7.2"]
