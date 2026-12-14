@@ -1,6 +1,7 @@
 # White blood cell segmentation with U-Net and RepViT
 
-Undergraduate thesis project, Electronics and Instrumentation, Universitas Gadjah Mada.
+Code for my undergraduate thesis, *White Blood Cell Segmentation Using Modified U-Net on Embedded
+Artificial Intelligence*, Electronics and Instrumentation, Universitas Gadjah Mada.
 
 A U-Net labels every pixel of a blood smear image as background or one of eight white blood cell
 types. With a RepViT-M1.5 encoder, the thesis model reaches a macro Dice of **0.9717** and a macro
@@ -18,7 +19,9 @@ test notebook. None of the four contains a lymphocyte.*
 ## Results
 
 The thesis checkpoint is the epoch with the best validation Dice, 95 of 100. It was scored on the
-test split: 795 images used neither for training nor for picking the checkpoint.
+test split: 795 images used neither for training nor for picking the checkpoint. The dataset is
+private (see [Data and classes](#data-and-classes)), so these numbers are a record of the thesis
+run.
 
 | Class | Dice | IoU |
 | --- | ---: | ---: |
@@ -63,8 +66,9 @@ pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
 pip install -e ".[dev]"
 ```
 
-Put images and masks in two folders. `abc.jpg` pairs with `abc_mask.png`, and a mask is a grayscale
-PNG whose pixel values are [class ids](#data-and-classes).
+The thesis dataset is not public, so train on your own images and masks. Put them in two folders.
+`abc.jpg` pairs with `abc_mask.png`, and a mask is a grayscale PNG whose pixel values are
+[class ids](#data-and-classes).
 
 ```
 dataset/
@@ -256,8 +260,8 @@ outputs/repvit_m1_5.dist_450e_in1k/    one folder per backbone
 ## Data and classes
 
 The thesis used 7,946 image/mask pairs, split into 6,356 training, 795 validation and 795 test
-images, plus a separate set of 942 labelled images for extra testing. The images are not included
-in this repository.
+images, plus a separate set of 942 labelled images for extra testing. It is a private dataset from
+my lecturer and may not be shared, so it is not in this repository.
 
 Mask pixel values are class ids:
 
@@ -275,10 +279,12 @@ Mask pixel values are class ids:
 
 ## Model weights
 
-Weights are not stored in git, and the thesis checkpoint
-(`repvit_m1_5.dist_450e_in1k_unet_best_dice_val.pth`) is not published here. Checkpoints from this
-repo and from the thesis notebooks load the same way. When a checkpoint has no `config.yaml` next
-to it, `configs/default.yaml` is used, which matches the thesis model.
+The trained thesis model is not published. Train your own with `wbcseg train` or
+[`notebooks/1_train.ipynb`](notebooks/1_train.ipynb): the run saves `best_model.pth`, which
+`evaluate` and `predict` take as `--checkpoint`.
+
+A checkpoint saved by the original thesis notebooks has no `config.yaml` next to it. It loads with
+`configs/default.yaml`, which matches the thesis model.
 
 ## Changes from the thesis notebooks
 
@@ -329,3 +335,8 @@ tests/
 - U-Net builder: [pretrained-backbones-unet](https://github.com/mberkay0/pretrained-backbones-unet)
   by mberkay0, used through [my fork](https://github.com/Wisnuaryo8/pretrained-backbones-unet).
 - Dice loss: [segmentation_models.pytorch](https://github.com/qubvel-org/segmentation_models.pytorch).
+
+## License
+
+The code is under the [MIT License](LICENSE). The pretrained encoder weights are downloaded from
+Hugging Face and keep their own licenses, listed on each model page.
