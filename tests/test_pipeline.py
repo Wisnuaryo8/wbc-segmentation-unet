@@ -1,4 +1,4 @@
-"""End-to-end: build the real RepViT U-Net (random weights), train briefly, evaluate, predict."""
+"""End-to-end: build real U-Nets (random weights), train briefly, evaluate, predict."""
 
 import json
 
@@ -41,7 +41,7 @@ def test_combo_loss_is_finite_and_differentiable():
 
 def test_cli_train_evaluate_predict(toy_dataset, tmp_path, monkeypatch):
     images, masks = toy_dataset
-    config = yaml.safe_load(open("configs/repvit_m1_5_320.yaml", encoding="utf-8"))
+    config = yaml.safe_load(open("configs/default.yaml", encoding="utf-8"))
     config["data"].update(image_dir=str(images), mask_dir=str(masks), image_size=[64, 64],
                           val_fraction=0.25, test_fraction=0.25, num_workers=0)
     config["model"]["pretrained"] = False
@@ -71,3 +71,35 @@ def test_cli_train_evaluate_predict(toy_dataset, tmp_path, monkeypatch):
     written = sorted(p.name for p in (tmp_path / "pred").iterdir())
     assert "img_00_mask.png" in written and "img_00_overlay.png" in written
     assert len(written) == 2 * 13
+
+
+def test_other_backbone_end_to_end(toy_dataset, tmp_path, capsys):
+    """Train with a non-RepViT backbone; evaluate and predict pick up its config.yaml by themselves."""
+    images, masks = toy_dataset
+    run_root = tmp_path / "outputs"
+    main(["train", "--config", "configs/default.yaml",
+          "--set", f"data.image_dir={images}", "--set", f"data.mask_dir={masks}",
+          "--set", "data.image_size=[64, 64]", "--set", "data.normalization=backbone",
+          "--set", "data.val_fraction=0.25", "--set", "data.test_fraction=0.25", "--set", "data.num_workers=0",
+          "--set", "model.backbone=timm/mobilenetv3_large_100.ra_in1k", "--set", "model.pretrained=false",
+          "--set", "train.epochs=1", "--set", "train.batch_size=2",
+          "--set", f"output_dir={run_root.as_posix()}/{{backbone}}"])
+    run = run_root / "mobilenetv3_large_100.ra_in1k"
+    saved = yaml.safe_load((run / "config.yaml").read_text())
+    assert saved["model"]["backbone"] == "mobilenetv3_large_100.ra_in1k"
+    assert saved["output_dir"] == str(run)
+
+    # No --config: the config.yaml next to the checkpoint is used, so the backbone matches.
+    main(["evaluate", "--checkpoint", str(run / "best_model.pth"), "--split-file", str(run / "splits" / "test.txt"),
+          "--samples", "1", "--output-dir", str(tmp_path / "eval")])
+    assert "saved with the checkpoint" in capsys.readouterr().out
+    report = json.loads((tmp_path / "eval" / "metrics.json").read_text())
+    assert report["backbone"] == "mobilenetv3_large_100.ra_in1k" and report["normalization"] == "backbone"
+
+    # Loading these weights into the default RepViT model must fail with a clear message.
+    with pytest.raises(SystemExit) as exit_info:
+        main(["predict", "--config", "configs/default.yaml", "--set", "data.image_size=[64, 64]",
+              "--checkpoint", str(run / "best_model.pth"), "--input-dir", str(images),
+              "--output-dir", str(tmp_path / "pred")])
+    assert exit_info.value.code == 2
+    assert "trained with another backbone" in capsys.readouterr().err

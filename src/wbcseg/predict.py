@@ -10,7 +10,7 @@ import numpy as np
 import torch
 from tqdm.auto import tqdm
 
-from .data import IMAGE_EXTENSIONS, preprocess, read_rgb
+from .data import IMAGE_EXTENSIONS, preprocess, read_rgb, resolve_normalization
 from .engine import predict_labels
 from .model import load_model
 from .plots import colorize
@@ -30,7 +30,7 @@ def predict_folder(
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    norm = normalization or data_cfg["normalization"]
+    norm = resolve_normalization(normalization or data_cfg["normalization"], config["model"]["backbone"])
     size = tuple(data_cfg["image_size"])
     model = load_model(config, checkpoint, device)
 

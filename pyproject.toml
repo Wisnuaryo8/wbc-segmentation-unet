@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wbcseg"
 version = "1.0.0"
-description = "Multi-class white blood cell segmentation with U-Net and a RepViT backbone."
+description = "Multi-class white blood cell segmentation with U-Net and a selectable timm backbone (RepViT by default)."
 readme = "README.md"
 requires-python = ">=3.10"
 authors = [{ name = "Wisnu Aryo Jatmiko" }]
@@ -31,6 +31,9 @@ wbcseg = "wbcseg.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+wbcseg = ["backbones.yaml"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: builds the real RepViT U-Net and runs the CLI end to end"]
+markers = ["slow: builds real U-Nets (every listed backbone) and runs the CLI end to end"]

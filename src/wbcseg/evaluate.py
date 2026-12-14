@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
 from .classes import class_names
-from .data import Pair, SegmentationDataset, denormalize
+from .data import Pair, SegmentationDataset, denormalize, resolve_normalization
 from .engine import predict_labels
 from .metrics import ConfusionMatrix, Scores
 from .model import load_model
@@ -39,7 +39,8 @@ def evaluate_pairs(
     out.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     names = class_names(model_cfg["num_classes"])
-    norm = normalization or data_cfg["normalization"]
+    norm_name = normalization or data_cfg["normalization"]
+    norm = resolve_normalization(norm_name, model_cfg["backbone"])
 
     dataset = SegmentationDataset(pairs, tuple(data_cfg["image_size"]), norm)
     loader = DataLoader(dataset, batch_size=batch_size or config["train"]["batch_size"], shuffle=False,
@@ -59,12 +60,13 @@ def evaluate_pairs(
     scores = confusion.compute()
 
     report = scores.to_dict(names)
-    report.update({"checkpoint": str(checkpoint), "images": len(dataset), "normalization": norm})
+    report.update({"checkpoint": str(checkpoint), "backbone": model_cfg["backbone"], "images": len(dataset),
+                   "normalization": norm_name, "normalization_mean_std": [list(norm[0]), list(norm[1])]})
     with open(out / "metrics.json", "w", encoding="utf-8") as f:
         json.dump(report, f, indent=2)
     with open(out / "metrics.md", "w", encoding="utf-8") as f:
         f.write(f"Evaluated {len(dataset)} images with `{Path(checkpoint).name}` "
-                f"(normalization: {norm}).\n\n")
+                f"(backbone: {model_cfg['backbone']}, normalization: {norm_name}).\n\n")
         f.write(scores.to_markdown(names))
     plot_confusion(scores.matrix, names, out / "confusion_matrix.png")
 

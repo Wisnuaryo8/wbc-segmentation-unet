@@ -12,9 +12,10 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader
 
+from .backbones import DEEPEST_STRIDE, nearest_valid_size, require_listed
 from .classes import class_names
 from .config import save_config
-from .data import SegmentationDataset, find_pairs, save_split, split_pairs
+from .data import SegmentationDataset, find_pairs, resolve_normalization, save_split, split_pairs
 from .engine import run_epoch
 from .evaluate import evaluate_pairs
 from .losses import ComboLoss
@@ -44,14 +45,22 @@ def make_loader(dataset: SegmentationDataset, batch_size: int, num_workers: int,
 def train(config: dict) -> Path:
     data_cfg, model_cfg, train_cfg = config["data"], config["model"], config["train"]
 
-    # Data, checked before anything is written
+    # Checked before anything is written: backbone, image size and data.
+    model_cfg["backbone"] = require_listed(model_cfg["backbone"])
+    height, width = data_cfg["image_size"]
+    if height % DEEPEST_STRIDE or width % DEEPEST_STRIDE:
+        h, w = nearest_valid_size((height, width))
+        raise ValueError(f"data.image_size {height}x{width} must be multiples of {DEEPEST_STRIDE}, e.g. {h}x{w}")
+    norm_stats = resolve_normalization(data_cfg["normalization"], model_cfg["backbone"])
     pairs, missing = find_pairs(data_cfg["image_dir"], data_cfg["mask_dir"], data_cfg.get("mask_suffix", "_mask.png"))
     if not pairs:
         raise RuntimeError("No image/mask pairs found. Check data.image_dir, data.mask_dir and data.mask_suffix.")
     if missing:
         print(f"Warning: {len(missing)} images have no mask and are skipped (first: {missing[0]})")
 
-    out = Path(config["output_dir"])
+    folder_name = model_cfg["backbone"].removeprefix("hf-hub:").replace("/", "_")
+    out = Path(str(config["output_dir"]).format(backbone=folder_name))
+    config["output_dir"] = str(out)
     (out / "splits").mkdir(parents=True, exist_ok=True)
     save_config(config, out / "config.yaml")
     set_seed(train_cfg.get("seed", 42))
@@ -63,14 +72,15 @@ def train(config: dict) -> Path:
         save_split(items, out / "splits" / f"{name}.txt")
     print(f"{len(pairs)} pairs -> train {len(splits['train'])}, val {len(splits['val'])}, test {len(splits['test'])}")
 
-    size, norm = tuple(data_cfg["image_size"]), data_cfg["normalization"]
+    size, norm = tuple(data_cfg["image_size"]), norm_stats
     workers = data_cfg.get("num_workers", 4) if device.type == "cuda" else 0
     train_loader = make_loader(SegmentationDataset(splits["train"], size, norm), train_cfg["batch_size"], workers, True)
     val_loader = make_loader(SegmentationDataset(splits["val"], size, norm), train_cfg["batch_size"], workers, False)
 
     # Model and optimization
     model = build_model(model_cfg["backbone"], model_cfg["num_classes"], model_cfg.get("in_channels", 3),
-                        pretrained=model_cfg.get("pretrained", True))
+                        pretrained=model_cfg.get("pretrained", True), backbone_kwargs=model_cfg.get("backbone_kwargs"),
+                        image_size=data_cfg["image_size"])
     if torch.cuda.device_count() > 1:
         print(f"Using {torch.cuda.device_count()} GPUs with DataParallel")
         model = nn.DataParallel(model)

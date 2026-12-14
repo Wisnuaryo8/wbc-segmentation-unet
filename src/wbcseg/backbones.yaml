@@ -1,0 +1,116 @@
+# Backbones you can train with: --set model.backbone=<name>
+#
+# Every entry passed `wbcseg check-backbone <name> --pretrained` at 320 x 320 (U-Net, 9 classes):
+# its pretrained weights load, and the U-Net turns a 1x3x320x320 image into 1x9x320x320.
+# To add a model, see "Adding a backbone" in the README.
+#
+#   name:            timm model name = its Hugging Face id without "timm/" (huggingface.co/timm/<name>)
+#   family:          model family
+#   params_m:        parameters of the whole U-Net, in millions
+#   backbone_kwargs: optional extra arguments for timm.create_model; the value image_size is
+#                    replaced by data.image_size from the config
+#   note:            optional
+
+- name: repvit_m0_9.dist_450e_in1k
+  family: RepViT
+  params_m: 7.4
+  note: smallest RepViT
+
+- name: repvit_m1_1.dist_450e_in1k
+  family: RepViT
+  params_m: 10.9
+
+- name: repvit_m1_5.dist_450e_in1k
+  family: RepViT
+  params_m: 16.7
+  note: thesis model, default
+
+- name: repvit_m2_3.dist_450e_in1k
+  family: RepViT
+  params_m: 26.0
+  note: largest RepViT
+
+- name: resnet34.a1_in1k
+  family: ResNet
+  params_m: 24.4
+  note: classic baseline
+
+- name: resnet50.a1_in1k
+  family: ResNet
+  params_m: 32.5
+  note: classic baseline
+
+- name: efficientnet_b0.ra_in1k
+  family: EfficientNet
+  params_m: 5.8
+
+- name: efficientnet_b3.ra2_in1k
+  family: EfficientNet
+  params_m: 12.6
+
+- name: mobilenetv3_large_100.ra_in1k
+  family: MobileNetV3
+  params_m: 6.7
+
+- name: mobilenetv4_conv_medium.e500_r256_in1k
+  family: MobileNetV4
+  params_m: 11.1
+  note: r256 is its training size; 320 works
+
+- name: mobilenetv4_hybrid_medium.e200_r256_in12k_ft_in1k
+  family: MobileNetV4
+  params_m: 12.5
+  note: has attention blocks; 320 works
+
+- name: ghostnetv2_100.in1k
+  family: GhostNetV2
+  params_m: 3.0
+  note: smallest in the list
+
+- name: efficientvit_b1.r224_in1k
+  family: EfficientViT
+  params_m: 6.8
+  note: r224 is its training size; 320 works
+
+- name: fastvit_t8.apple_in1k
+  family: FastViT
+  params_m: 5.8
+
+- name: edgenext_small.usi_in1k
+  family: EdgeNeXt
+  params_m: 7.7
+
+- name: convnext_tiny.fb_in22k_ft_in1k
+  family: ConvNeXt
+  params_m: 31.9
+
+- name: convnextv2_tiny.fcmae_ft_in22k_in1k
+  family: ConvNeXt V2
+  params_m: 32.0
+
+- name: pvt_v2_b1.in1k
+  family: PVT v2
+  params_m: 16.8
+  note: transformer with a feature pyramid
+
+- name: caformer_s18.sail_in1k
+  family: MetaFormer
+  params_m: 26.5
+
+- name: swin_tiny_patch4_window7_224.ms_in1k
+  family: Swin
+  params_m: 31.6
+  backbone_kwargs: {img_size: image_size, feature_cls: getter}
+  note: built for 224; backbone_kwargs set it to data.image_size
+
+- name: swinv2_tiny_window8_256.ms_in1k
+  family: Swin V2
+  params_m: 31.7
+  backbone_kwargs: {img_size: image_size, feature_cls: getter}
+  note: built for 256; backbone_kwargs set it to data.image_size
+
+- name: maxvit_tiny_tf_224.in1k
+  family: MaxViT
+  params_m: 33.3
+  backbone_kwargs: {img_size: image_size}
+  note: built for 224; backbone_kwargs set it to data.image_size

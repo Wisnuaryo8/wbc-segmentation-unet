@@ -20,8 +20,22 @@ NORMALIZATION = {
     "xception": ((0.5, 0.5, 0.5), (0.5, 0.5, 0.5)),
     "imagenet": ((0.485, 0.456, 0.406), (0.229, 0.224, 0.225)),
 }
+# "backbone" means: the mean/std the chosen backbone was pretrained with (see resolve_normalization).
+NORMALIZATION_CHOICES = (*NORMALIZATION, "backbone")
 
 Pair = tuple[str, str]
+Stats = tuple[tuple[float, ...], tuple[float, ...]]
+
+
+def resolve_normalization(name: str, backbone: str) -> Stats:
+    """Turn a normalization name from the config into (mean, std)."""
+    if name == "backbone":
+        from .backbones import backbone_stats
+
+        return backbone_stats(backbone)
+    if name not in NORMALIZATION:
+        raise ValueError(f"Unknown normalization {name!r}; choose from {list(NORMALIZATION_CHOICES)}")
+    return NORMALIZATION[name]
 
 
 def find_pairs(
@@ -109,13 +123,13 @@ def read_mask(path: str) -> np.ndarray:
     return mask
 
 
-def normalize(image: np.ndarray, normalization: str) -> np.ndarray:
+def normalize(image: np.ndarray, normalization: str | Stats) -> np.ndarray:
     """uint8 HxWx3 RGB -> float32 HxWx3, scaled to [0, 1] then standardized."""
     mean, std = _stats(normalization)
     return ((image.astype(np.float32) / 255.0 - mean) / std).astype(np.float32)
 
 
-def denormalize(image: torch.Tensor | np.ndarray, normalization: str) -> np.ndarray:
+def denormalize(image: torch.Tensor | np.ndarray, normalization: str | Stats) -> np.ndarray:
     """Undo `normalize` for display. Accepts CxHxW tensors or HxWxC arrays; returns HxWx3 in [0, 1]."""
     if isinstance(image, torch.Tensor):
         image = image.detach().cpu().numpy()
@@ -125,24 +139,30 @@ def denormalize(image: torch.Tensor | np.ndarray, normalization: str) -> np.ndar
     return np.clip(image * std + mean, 0.0, 1.0)
 
 
-def preprocess(image: np.ndarray, image_size: tuple[int, int], normalization: str) -> torch.Tensor:
+def preprocess(image: np.ndarray, image_size: tuple[int, int], normalization: str | Stats) -> torch.Tensor:
     """RGB uint8 image of any size -> normalized 3xHxW float tensor for the model."""
     height, width = image_size
     image = cv2.resize(image, (width, height), interpolation=cv2.INTER_LINEAR)
     return torch.from_numpy(normalize(image, normalization)).permute(2, 0, 1).contiguous()
 
 
-def _stats(normalization: str) -> tuple[np.ndarray, np.ndarray]:
-    if normalization not in NORMALIZATION:
-        raise ValueError(f"Unknown normalization {normalization!r}; choose from {list(NORMALIZATION)}")
-    mean, std = NORMALIZATION[normalization]
+def _stats(normalization: str | Stats) -> tuple[np.ndarray, np.ndarray]:
+    """`normalization` is a name from NORMALIZATION or a (mean, std) pair."""
+    if isinstance(normalization, str):
+        if normalization not in NORMALIZATION:
+            raise ValueError(
+                f"Unknown normalization {normalization!r}; choose from {list(NORMALIZATION)} "
+                "(resolve 'backbone' with resolve_normalization first)"
+            )
+        normalization = NORMALIZATION[normalization]
+    mean, std = normalization
     return np.array(mean, dtype=np.float32), np.array(std, dtype=np.float32)
 
 
 class SegmentationDataset(Dataset):
     """Resizes each image (bilinear) and mask (nearest) to `image_size` and normalizes the image."""
 
-    def __init__(self, pairs: list[Pair], image_size: tuple[int, int], normalization: str = "xception"):
+    def __init__(self, pairs: list[Pair], image_size: tuple[int, int], normalization: str | Stats = "xception"):
         _stats(normalization)
         self.pairs = list(pairs)
         self.image_size = tuple(image_size)

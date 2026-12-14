@@ -1,20 +1,25 @@
 # Settings of the thesis run: Kaggle, 2x Tesla T4, 100 epochs.
 # Override any key from the command line, e.g.
-#   wbcseg train --config configs/repvit_m1_5_320.yaml --set data.image_dir=/path/to/images
+#   wbcseg train --set data.image_dir=/path/to/images --set model.backbone=convnext_tiny.fb_in22k_ft_in1k
 
 data:
   image_dir: /kaggle/input/data9classv3/dataset9classv3/train
   mask_dir: /kaggle/input/data9classv3/dataset9classv3/generated_masks_multiclass
   mask_suffix: _mask.png          # image "abc.jpg" pairs with mask "abc_mask.png"
-  image_size: [320, 320]          # height, width
-  normalization: xception         # mean/std 0.5, the preprocessing used for training
+  image_size: [320, 320]          # height, width; both must be multiples of 32
+  # xception: mean/std 0.5, used for the thesis run
+  # imagenet: ImageNet mean/std
+  # backbone: the mean/std the chosen backbone was pretrained with
+  normalization: xception
   val_fraction: 0.10              # of the whole dataset
   test_fraction: 0.10             # of the whole dataset
   split_seed: 42
   num_workers: 4
 
 model:
+  # Any name from `wbcseg backbones` (the list is src/wbcseg/backbones.yaml).
   backbone: repvit_m1_5.dist_450e_in1k
+  backbone_kwargs: {}             # extra timm.create_model args, added to the list entry's own
   num_classes: 9                  # background + 8 cell types
   in_channels: 3
   pretrained: true                # ImageNet weights for the encoder
@@ -30,4 +35,5 @@ train:
   amp: false                      # mixed precision, useful on GPUs with 8 GB or less
   seed: 42
 
-output_dir: outputs/repvit_m1_5_320
+# {backbone} is replaced by the backbone name.
+output_dir: outputs/{backbone}
